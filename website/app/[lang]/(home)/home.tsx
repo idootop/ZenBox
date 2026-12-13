@@ -42,7 +42,7 @@ function Hero({ lang }: { lang: string }) {
     <section className="relative px-4 pt-16 text-center sm:pt-32">
       <div className="relative mx-auto max-w-4xl">
         {/* 主标题 */}
-        <h1 className="mb-8 font-bold text-5xl leading-tight md:text-6xl">
+        <h1 className="mb-8 text-5xl leading-tight font-bold md:text-6xl">
           <span className="bg-gradient-to-r from-green-400 to-blue-500 bg-clip-text text-transparent">
             {currentText.subheading}
           </span>
@@ -59,7 +59,7 @@ function Hero({ lang }: { lang: string }) {
               <span>npm install zenbox</span>
               <button
                 aria-label={currentText.copyTooltip}
-                className="-translate-y-1/2 absolute top-1/2 right-2 cursor-pointer p-2"
+                className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer p-2"
                 title={currentText.copyTooltip}
                 type="button"
               >
@@ -99,7 +99,7 @@ function Hero({ lang }: { lang: string }) {
           </div>
 
           <Link
-            className="whitespace-nowrap rounded-full bg-black px-6 py-3 font-semibold text-white transition-all hover:scale-105 hover:bg-black/80 active:scale-95 dark:bg-white dark:text-black dark:hover:bg-gray-200"
+            className="rounded-full bg-black px-6 py-3 font-semibold whitespace-nowrap text-white transition-all hover:scale-105 hover:bg-black/80 active:scale-95 dark:bg-white dark:text-black dark:hover:bg-gray-200"
             href={`/${lang}/docs`}
           >
             {currentText.getStarted}
@@ -114,7 +114,7 @@ export function HomePage({ lang }: HomePageProps) {
   return (
     <main className="home-container">
       {/* 网格背景 */}
-      <div className="absolute inset-0 bg-[linear-gradient(var(--color-grid-border)_1px,transparent_1px),linear-gradient(90deg,var(--color-grid-border)_1px,transparent_1px)] bg-[size:40px_40px] [mask-image:radial-gradient(ellipse_80%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
+      <div className="absolute inset-0 bg-[size:40px_40px] bg-[linear-gradient(var(--color-grid-border)_1px,transparent_1px),linear-gradient(90deg,var(--color-grid-border)_1px,transparent_1px)] [mask-image:radial-gradient(ellipse_80%_50%_at_50%_0%,#000_70%,transparent_110%)]" />
 
       <div className="relative">
         {/* Hero 区域 */}

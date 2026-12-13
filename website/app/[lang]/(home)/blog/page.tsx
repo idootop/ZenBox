@@ -34,10 +34,10 @@ export default async function Page({ params }: PageProps) {
   return (
     <main className="mx-auto my-2 w-full max-w-[1024px] p-4">
       <div className="my-4 flex flex-col items-center gap-2">
-        <h1 className="flex items-center gap-4 font-bold text-4xl">
+        <h1 className="flex items-center gap-4 text-4xl font-bold">
           {lang === 'cn' ? '博客' : 'Blog'}
         </h1>
-        <p className="text-gray-500 text-sm">
+        <p className="text-sm text-gray-500">
           {lang === 'cn'
             ? 'ZenBox 的最新更新和新闻'
             : 'The latest updates and news about ZenBox'}
@@ -50,7 +50,7 @@ export default async function Page({ params }: PageProps) {
           href={post.url}
           key={post.data.title}
         >
-          <p className="text-gray-500 text-sm">
+          <p className="text-sm text-gray-500">
             {new Date(post.data.date).toLocaleDateString(
               lang === 'cn' ? 'zh-CN' : 'en-US',
               {
@@ -61,8 +61,8 @@ export default async function Page({ params }: PageProps) {
               },
             )}
           </p>
-          <h2 className="font-bold text-2xl">{post.data.title}</h2>
-          <p className="text-gray-500 text-sm">{post.data.description}</p>
+          <h2 className="text-2xl font-bold">{post.data.title}</h2>
+          <p className="text-sm text-gray-500">{post.data.description}</p>
         </Link>
       ))}
     </main>

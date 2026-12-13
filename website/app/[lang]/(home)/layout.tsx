@@ -16,7 +16,7 @@ export default async function Layout({
     <HomeLayout {...baseOptions(lang)}>
       {children}
       <footer className="flex h-[56px] flex-col items-center justify-center gap-4 p-4">
-        <p className="text-gray-500 text-sm">
+        <p className="text-sm text-gray-500">
           Made with <span className="heart">❤️</span> by{' '}
           <a
             className="hover:underline"

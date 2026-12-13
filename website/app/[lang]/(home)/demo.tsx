@@ -69,14 +69,14 @@ function FloatingCounter({ lang }: { lang: string }) {
         className="flex h-30 w-22 cursor-pointer flex-col items-center justify-center rounded-lg border border-gray-200 bg-white/95 shadow-lg backdrop-blur-sm transition-transform hover:scale-95 dark:border-[#2b2b2b] dark:bg-[#181818]/95 dark:shadow-white/10"
         onClick={increment}
       >
-        <div className="flex select-none flex-col items-center gap-2">
-          <div className="text-gray-400 text-xs uppercase dark:text-gray-400">
+        <div className="flex flex-col items-center gap-2 select-none">
+          <div className="text-xs text-gray-400 uppercase dark:text-gray-400">
             {t.score} {score}
           </div>
           <div className="mb-1 text-xl leading-none tracking-widest">
             {stars}
           </div>
-          <div className="text-gray-500 text-xs dark:text-gray-500">
+          <div className="text-xs text-gray-500 dark:text-gray-500">
             {t.clickMe}
           </div>
         </div>
@@ -95,13 +95,13 @@ function CodeDisplay({ lang }: { lang: string }) {
       <FloatingCounter lang={lang} />
 
       {/* 代码窗口头部 */}
-      <div className="flex items-center justify-between border-gray-200 border-b px-4 py-3 dark:border-[#2b2b2b]">
+      <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-[#2b2b2b]">
         <div className="flex space-x-1.5">
           <div className="h-2.5 w-2.5 rounded-full bg-gray-300 dark:bg-gray-400"></div>
           <div className="h-2.5 w-2.5 rounded-full bg-gray-300 dark:bg-gray-400"></div>
           <div className="h-2.5 w-2.5 rounded-full bg-gray-300 dark:bg-gray-400"></div>
         </div>
-        <span className="font-mono text-gray-500 text-xs dark:text-gray-400">
+        <span className="font-mono text-xs text-gray-500 dark:text-gray-400">
           counter.tsx
         </span>
       </div>

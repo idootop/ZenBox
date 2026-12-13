@@ -39,8 +39,8 @@
 
 @layer components {
   .fd-scroll-container {
-    scrollbar-width: thin;
     scrollbar-color: transparent transparent;
+    scrollbar-width: thin;
 
     &:hover {
       scrollbar-color: var(--text-disabled) transparent;
@@ -52,8 +52,8 @@
     }
 
     &::-webkit-scrollbar-thumb {
-      border-radius: 4px;
       background-color: transparent;
+      border-radius: 4px;
     }
 
     &::-webkit-scrollbar-track {
