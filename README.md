@@ -70,13 +70,15 @@ npm install zenbox
 | **State Access**   | ✅ Unified `store.value`          | ⚠️ Explicit `get()` / `set()` |
 | **Scoping**        | ✅ Built-in Provider              | ❌ Global by default          |
 | **Draft updates**  | ✅ Built-in                       | ⚠️ Middleware required        |
-| **Bundle Size**    | **~3.2KB** gzipped                | **~0.9KB** gzipped            |
+| **Bundle Size**    | **~3.7KB** gzipped                | **~0.9KB** gzipped            |
 
 > Both figures measure a minimal store plus the React hook, bundled with
-> Rolldown and gzipped, excluding peer and runtime dependencies (`react`,
-> `mutative`, `@del-wang/equals`). Importing the whole API costs about 5.4KB for
-> ZenBox and 1.6KB for Zustand, so the gap stays roughly the same in either
-> case.
+> Rolldown and gzipped, excluding only `react`. For ZenBox that includes its
+> runtime dependency `@del-wang/equals` and the draft engine it imports. Adding
+> `mutative` (about 15.8KB gzipped) brings a ZenBox app to roughly 19.5KB in
+> total, which is the cost of the built-in draft updates. Importing the whole
+> API without the draft engine costs about 5.9KB for ZenBox and 1.6KB for
+> Zustand.
 
 ## License
 
