@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { ZenBox } from '../core.js';
 import { useCleanup } from './useCleanup.js';
@@ -24,36 +24,48 @@ import { useCleanup } from './useCleanup.js';
 export function useWatchEffect(watch: () => void | VoidFunction): void {
   const refs = useRef({
     watch,
+    deps: null as ZenBox<any>[] | null,
     cleanupDeps: null as null | VoidFunction,
-    cleanupWatchEffect: null as null | void | VoidFunction,
+    cleanupEffect: null as null | void | VoidFunction,
   });
 
   refs.current = { ...refs.current, watch };
 
-  const check = useCallback(() => {
-    const { watch, cleanupDeps, cleanupWatchEffect } = refs.current;
+  const run = () => {
+    const { deps } = refs.current;
+    // Collect dependencies and run the effect in the same pass.
+    const [next, cleanup] = ZenBox.track(() => refs.current.watch());
 
-    // cleanup previous deps and watch effect
-    cleanupWatchEffect?.();
-    cleanupDeps?.();
+    // A render or a notification from an unrelated store must not repeat the
+    // effect, so keep the current subscriptions and drop the extra run.
+    const unchanged =
+      !!deps && deps.length === next.size && deps.every((d) => next.has(d));
+    if (unchanged) {
+      cleanup?.();
+      return;
+    }
 
-    // track deps
-    const [deps, _] = ZenBox.track(() => {
-      refs.current.cleanupWatchEffect = watch();
-    });
-    const unsubscribes = Array.from(deps).map((dep) => {
-      return dep.subscribe({ onChange: () => check() });
-    });
+    refs.current.cleanupEffect?.();
+    refs.current.cleanupDeps?.();
+    refs.current.cleanupEffect = cleanup;
+    refs.current.deps = [...next];
+    const unsubscribes: VoidFunction[] = [];
+    for (const dep of next) {
+      unsubscribes.push(dep.subscribe({ onChange: run }));
+    }
     refs.current.cleanupDeps = () => {
-      unsubscribes.forEach((unsubscribe) => unsubscribe());
+      for (const unsubscribe of unsubscribes) unsubscribe();
     };
-  }, []);
+  };
 
-  check();
+  // Deferred to an effect so that plain re-renders never re-run it.
+  useEffect(() => {
+    run();
+  }, []);
 
   useCleanup(() => {
     refs.current.cleanupDeps?.();
-    refs.current.cleanupWatchEffect?.();
+    refs.current.cleanupEffect?.();
     refs.current = null as any;
   });
 }

@@ -71,9 +71,14 @@ export function useStore<
   }
   const { pick, deep } = (arg2 as { pick?: K; deep?: boolean }) || {};
   return useComputed(
-    () =>
-      pick?.reduce((acc, key) => ({ ...acc, [key]: store.value[key] }), {}) ??
-      store.value,
+    () => {
+      const state = store.value;
+      if (!pick) return state;
+      // One allocation per call instead of spreading on every key.
+      const picked: Partial<S['value']> = {};
+      for (const key of pick) picked[key] = state[key];
+      return picked;
+    },
     { deep },
   );
 }

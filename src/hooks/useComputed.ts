@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useReducer } from 'react';
 
 import type { ResolveZenBox } from '../utils.js';
 import { useWatch } from './useWatch.js';
@@ -23,11 +23,8 @@ import { useWatch } from './useWatch.js';
  */
 export function useComputed<T>(
   compute: T | (() => T),
-  options: {
-    deep?: boolean;
-  } = {},
+  options: { deep?: boolean } = {},
 ): ResolveZenBox<T> {
-  const [_, setState] = useState({});
-  const rebuild = useCallback(() => setState({}), []);
-  return useWatch(compute, () => rebuild(), options);
+  const [, rebuild] = useReducer((n: number) => n + 1, 0);
+  return useWatch(compute, rebuild, options);
 }

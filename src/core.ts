@@ -3,6 +3,8 @@ import { enableMapSet, produce } from 'immer';
 
 import { identity, mergeState } from './utils.js';
 
+enableMapSet(); // for immer, once for the whole module
+
 export type State = Record<any, {} | null | undefined>;
 
 export type StateSetter<S extends State> = (
@@ -20,15 +22,22 @@ interface WriteListener<S extends State, V = S> {
 }
 
 export class ZenBox<S extends State> {
-  constructor(private _state: S) {
-    enableMapSet(); // for immer
-  }
+  constructor(private _state: S) {}
 
   private static _readListeners: Set<ReadListener> = new Set();
   private _writeListeners: Set<WriteListener<S, any>> = new Set();
 
   get value(): Readonly<S> {
-    ZenBox._readListeners.forEach((cb) => cb(this));
+    // A failing read listener must not break reading (or dependency tracking).
+    let error: unknown;
+    for (const cb of ZenBox._readListeners) {
+      try {
+        cb(this);
+      } catch (e) {
+        error ??= e;
+      }
+    }
+    if (error) throw error;
     return this._state;
   }
 
@@ -42,13 +51,21 @@ export class ZenBox<S extends State> {
         ? produce(this._state, newState)
         : mergeState(this._state, newState);
     if (options?.silent) return; // skip notify
-    for (const listener of Array.from(this._writeListeners)) {
-      const { select, equal, onChange, prev } = listener;
-      const current = select(this._state);
-      if (equal(prev, current)) continue; // no changes
-      onChange(current, prev);
-      listener.prev = current;
+    // Notify every listener even if one of them throws, then report the first
+    // error: a broken subscriber must not leave the others out of sync.
+    let error: unknown;
+    for (const listener of this._writeListeners) {
+      try {
+        const { select, equal, onChange, prev } = listener;
+        const current = select(this._state);
+        if (equal(prev, current)) continue; // no changes
+        onChange(current, prev);
+        listener.prev = current;
+      } catch (e) {
+        error ??= e;
+      }
     }
+    if (error) throw error;
   };
 
   subscribe = <V = S>(options: {

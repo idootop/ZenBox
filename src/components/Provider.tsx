@@ -47,10 +47,12 @@ import { mergeState } from '../utils.js';
  * ```
  */
 export function createProvider<T extends State>(initialState: T) {
+  // Tracks the store of the most recently mounted provider. Actions target that
+  // store; render two providers of the same factory to get two instances.
   let currentStore: ZenBox<T> | null = null;
 
   const getStore = () => currentStore!;
-  const getState = () => currentStore?.value!;
+  const getState = () => currentStore?.value;
   const setState: StateSetter<T> = (newState, options) => {
     currentStore?.setState(newState, options);
   };
@@ -64,6 +66,8 @@ export function createProvider<T extends State>(initialState: T) {
   ) {
     const refs = useRef({
       unsubscribe: null as (() => void) | null,
+      // Created once per mount: `initialState` below only seeds the store, so a
+      // later change to the prop must not reset state that already moved on.
       store: createStore(mergeState(initialState, props.initialState)),
     });
 

@@ -11,6 +11,9 @@ interface WatchOptions {
   immediate?: boolean;
 }
 
+const sameDeps = (prev: ZenBox<any>[] | null, next: Set<ZenBox<any>>) =>
+  !!prev && prev.length === next.size && prev.every((dep) => next.has(dep));
+
 /**
  * Watch a value and call a callback when it changes.
  *
@@ -45,6 +48,7 @@ export function useWatch<T>(
     initialized: false,
     triggered: false,
     prev: NULL as any,
+    deps: null as ZenBox<any>[] | null,
     cleanupDeps: null as null | VoidFunction,
     cleanupWatchEffect: null as null | void | VoidFunction,
     watch,
@@ -61,17 +65,20 @@ export function useWatch<T>(
       return;
     }
 
-    // cleanup previous deps
-    refs.current.cleanupDeps?.();
-
-    // track deps
     const [deps, current] = ZenBox.track(() => resolveValue(watch()));
-    const unsubscribes = Array.from(deps).map((dep) => {
-      return dep.subscribe({ onChange: () => check() });
-    });
-    refs.current.cleanupDeps = () => {
-      unsubscribes.forEach((unsubscribe) => unsubscribe());
-    };
+
+    // Only re-subscribe when the watched dependencies actually changed.
+    if (!sameDeps(refs.current.deps, deps)) {
+      refs.current.cleanupDeps?.();
+      const unsubscribes: VoidFunction[] = [];
+      for (const dep of deps) {
+        unsubscribes.push(dep.subscribe({ onChange: () => check() }));
+      }
+      refs.current.deps = [...deps];
+      refs.current.cleanupDeps = () => {
+        for (const unsubscribe of unsubscribes) unsubscribe();
+      };
+    }
 
     const equal = deep ? deepEqual : shallowEqual;
     const prev = refs.current.prev === NULL ? current : refs.current.prev;
