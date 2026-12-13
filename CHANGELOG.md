@@ -23,7 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Store and subscriptions**
 
 - **Listener isolation** - A throwing write (or read) listener no longer prevents the other listeners from running; the first error is rethrown after everyone was notified.
-- **Immer plugins** - `enableMapSet()` runs once from the store constructor instead of at module scope. As a module scope call it was a side effect that bundlers may drop because the package declares `sideEffects: false`, and without it a draft touching a `Map` or a `Set` throws.
+- **Draft engine** - Draft-style updates now run on [Mutative](https://mutative.js.org/) instead of Immer. `Map` and `Set` drafts work out of the box, so the `enableMapSet()` module-level call (and the risk of a bundler dropping it under `sideEffects: false`) is gone.
 - **Runtime without `process`** - `NODE_ENV` is read lazily behind a `typeof process` guard, so importing the library no longer throws `ReferenceError: process is not defined` in ESM runtimes without a `process` global.
 
 **Hooks**
@@ -36,10 +36,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ⚡ Performance
 
+- **Draft updates are ~25% faster** - `setState((draft) => ...)` runs on Mutative instead of Immer: 327ns -> 266ns per update (`pnpm bench`, measured on the published build), and up to 2x faster than Immer on pure state updates.
 - `useWatch` re-subscribes only when its dependency set changes, instead of on every update.
 - `useWatchEffect` no longer re-runs on a plain re-render.
 - `useComputed` uses a single `useReducer`.
 - `useStore` with a `pick` option is O(n) instead of O(n²).
+
+### 📦 Dependencies
+
+- **Removed** `immer`, **added** `mutative`. Mutative is larger on disk (about 18.6 kB gzipped versus 7.1 kB for the Immer production build) but avoids the development/production dual entry that Immer needs, and no `enableMapSet()` opt-in.
 
 ### ✨ Added
 

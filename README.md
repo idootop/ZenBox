@@ -69,8 +69,8 @@ npm install zenbox
 | **Cross-Store**    | ✅ Auto tracking                  | ❌ Not supported              |
 | **State Access**   | ✅ Unified `store.value`          | ⚠️ Explicit `get()` / `set()` |
 | **Scoping**        | ✅ Built-in Provider              | ❌ Global by default          |
-| **Immer**          | ✅ Built-in                       | ⚠️ Middleware required        |
-| **Bundle Size**    | **< 3KB** gzipped (without Immer) | **< 1KB** gzipped             |
+| **Draft updates**  | ✅ Built-in                       | ⚠️ Middleware required        |
+| **Bundle Size**    | **< 3KB** gzipped (without deps)  | **< 1KB** gzipped             |
 
 ## License
 

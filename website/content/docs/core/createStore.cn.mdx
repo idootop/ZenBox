@@ -1,6 +1,6 @@
 ---
 title: createStore
-description: 创建响应式 store，自动类型推断，内置 Immer 支持
+description: 创建响应式 store，自动类型推断，内置 draft 式更新
 ---
 
 ## API 参考
@@ -20,7 +20,7 @@ const store = createStore(initialState);
 响应式 store 实例，包含：
 
 - `value`: 当前状态（读/写访问，带依赖跟踪）
-- `setState(updater, options?)`: 使用 Immer 支持更新状态
+- `setState(updater, options?)`: 使用 draft 式更新状态
 - `subscribe(options)`: 细粒度订阅控制
 
 ## 示例
@@ -42,7 +42,7 @@ function Counter() {
 
   const increment = () => {
     counterStore.setState((state) => {
-      state.count++; // 使用 Immer 风格更新状态
+      state.count++; // draft 式更新
     });
   };
 
@@ -88,7 +88,7 @@ await userStore.value.fetchProfile();
 
 ## 更新模式
 
-### 1. Immer 风格更新（推荐）
+### 1. Draft 式更新（推荐）
 
 适合复杂变更和嵌套状态：
 
@@ -159,7 +159,7 @@ const store = createStore({
 });
 ```
 
-✅ **复杂更新使用 Immer 风格**
+✅ **复杂状态使用 draft 式更新**
 
 ```tsx
 store.setState((state) => {

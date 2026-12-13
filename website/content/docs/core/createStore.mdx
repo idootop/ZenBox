@@ -1,6 +1,6 @@
 ---
 title: createStore
-description: Create reactive stores with automatic TypeScript inference and built-in Immer support
+description: Create reactive stores with automatic TypeScript inference and built-in draft-style updates
 ---
 
 ## API Reference
@@ -20,7 +20,7 @@ const store = createStore(initialState);
 A reactive store instance with:
 
 - `value`: Current state (read/write access with dependency tracking)
-- `setState(updater, options?)`: Update state with Immer support
+- `setState(updater, options?)`: Update state with draft-style mutations
 - `subscribe(options)`: Fine-grained subscription control
 
 ## Examples
@@ -42,7 +42,7 @@ function Counter() {
 
   const increment = () => {
     counterStore.setState((state) => {
-      state.count++; // Immer-powered mutations
+      state.count++; // draft-style mutation
     });
   };
 
@@ -87,7 +87,7 @@ await userStore.value.fetchProfile();
 
 ## Update Patterns
 
-### 1. Immer-style Updates (Recommended)
+### 1. Draft-style Updates (Recommended)
 
 Perfect for complex mutations and nested state:
 
@@ -158,7 +158,7 @@ const store = createStore({
 });
 ```
 
-✅ **Use Immer-style for complex updates**
+✅ **Use draft-style updates for complex state**
 
 ```tsx
 store.setState((state) => {

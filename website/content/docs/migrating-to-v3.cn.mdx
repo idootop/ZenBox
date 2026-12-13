@@ -90,6 +90,12 @@ async increaseScore(points: number) {
 
 完全在**动作之外**执行的代码（例如稍后才调用 `getStore()` 的 `setTimeout` 回调）没有归属，会解析到最后激活的那个 store。
 
+### Draft 更新改用 Mutative
+
+`setState((draft) => ...)` 现在由 [Mutative](https://mutative.js.org/) 驱动，不再是 Immer。API 完全一致——修改 draft 且不返回值，或者返回一个新对象来替换状态——并且 `Map`/`Set` 的 draft 无需额外启用。更新速度约快 25%。
+
+如果你依赖了 Immer 独有的能力（patches、`enableMapSet()`、自定义插件），这些已不再是 ZenBox 的依赖。如有需要，请自行安装 `immer`。
+
 ### `setState` 的未知字段会在开发环境告警
 
 `setState` 仍然会丢弃不属于该状态的字段，但在非生产环境下会通过 `console.warn` 提示，避免拼写错误或漏字段看起来像"更新丢失"。

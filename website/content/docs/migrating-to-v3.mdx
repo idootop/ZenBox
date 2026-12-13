@@ -99,6 +99,17 @@ Code that runs completely **outside** of any action (for example a `setTimeout`
 callback that calls `getStore()` later) has no owner and resolves to the store
 that was activated last.
 
+### Draft updates run on Mutative
+
+`setState((draft) => ...)` is powered by [Mutative](https://mutative.js.org/)
+instead of Immer. The API is the same — mutate the draft and return nothing, or
+return a new object to replace the state — and `Map`/`Set` drafts work without
+an opt-in. Updates are roughly 25% faster.
+
+If you were relying on Immer-only features (patches, `enableMapSet()`, custom
+plugins), those are no longer part of ZenBox's dependencies. Install `immer`
+directly if you still need them.
+
 ### Unknown keys in `setState` now warn in development
 
 `setState` still drops keys that are not part of the state, but outside of

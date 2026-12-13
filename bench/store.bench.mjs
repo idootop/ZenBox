@@ -31,7 +31,7 @@ bench.add('setState object (merge)', () => {
   store.setState({ count: store.value.count + 1 });
 });
 
-bench.add('setState function (immer)', () => {
+bench.add('setState function (draft)', () => {
   store.setState((s) => {
     s.count++;
   });

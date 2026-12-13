@@ -107,7 +107,7 @@ const dashboard = useComputed(() => ({
 }));
 ```
 
-### Immer 集成
+### Draft 式更新 {#immer}
 
 **Zustand:** 需要手动设置 Immer 中间件
 
@@ -140,7 +140,7 @@ export const useCountStore = create<State & Actions>()(
 );
 ```
 
-**✅ ZenBox:** 开箱即用，无需手动配置
+**✅ ZenBox:** 开箱即用，无需手动配置（基于 [Mutative](https://mutative.js.org/)）
 
 ```tsx
 const store = createStore({
@@ -292,7 +292,7 @@ const doubleCount = useComputed(() => store.value.count * 2);
 | **跨 Store 计算属性** | ✅ 自动跟踪依赖                | ❌ 不支持               |
 | **状态访问**          | ✅ 统一的 `store.value` 接口   | ⚠️ 显式 `get()`/`set()` |
 | **状态隔离**          | ✅ 内置 Provider               | ❌ 默认全局状态         |
-| **Immer 集成**        | ✅ 内置支持                    | ⚠️ 需要中间件           |
+| **Draft 式更新**      | ✅ 内置支持                    | ⚠️ 需要中间件           |
 | **持久化**            | ❌ 无内置支持                  | ⚠️ 需要中间件           |
 | **DevTools**          | ❌ 无内置支持                  | ⚠️ 需要中间件           |
-| **打包大小**          | **< 3KB** 压缩后（不含 Immer） | **< 1KB** 压缩后        |
+| **打包大小**          | **< 3KB** 压缩后（不含依赖）   | **< 1KB** 压缩后        |

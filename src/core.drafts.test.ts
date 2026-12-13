@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createStore, ZenBox } from './core.js';
 
-describe('immer plugins', () => {
+describe('draft updates', () => {
   it('should support Map drafts after createStore', () => {
     const store = createStore({ map: new Map([['a', 1]]) });
 
@@ -36,7 +36,7 @@ describe('immer plugins', () => {
     expect(store.value.map.get('b')).toBe(2);
   });
 
-  it('should enable the plugins only once across many stores', () => {
+  it('should support Map and Set across many stores', () => {
     // Creating several stores must not throw or reset anything.
     const first = createStore({ map: new Map([['x', 1]]) });
     const second = createStore({ set: new Set(['x']) });

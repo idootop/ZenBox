@@ -1,20 +1,7 @@
 import { shallowEqual } from '@del-wang/equals';
-import { enableMapSet, produce } from 'immer';
+import { create as produce } from 'mutative';
 
 import { identity, mergeState } from './utils.js';
-
-/**
- * Immer's Map/Set plugin is enabled lazily, on the first store, instead of at
- * module scope. A module scope call is a side effect that bundlers may drop
- * (the package declares `sideEffects: false`), and without it a draft that
- * touches a Map or a Set throws.
- */
-let pluginsEnabled = false;
-function ensurePlugins() {
-  if (pluginsEnabled) return;
-  pluginsEnabled = true;
-  enableMapSet();
-}
 
 export type State = Record<any, {} | null | undefined>;
 
@@ -33,9 +20,7 @@ interface WriteListener<S extends State, V = S> {
 }
 
 export class ZenBox<S extends State> {
-  constructor(private _state: S) {
-    ensurePlugins();
-  }
+  constructor(private _state: S) {}
 
   private static _readListeners: Set<ReadListener> = new Set();
   private _writeListeners: Set<WriteListener<S, any>> = new Set();
@@ -61,7 +46,7 @@ export class ZenBox<S extends State> {
   setState: StateSetter<S> = (newState, options) => {
     this._state =
       typeof newState === 'function'
-        ? produce(this._state, newState)
+        ? produce(this._state, newState as any, { strict: false })
         : mergeState(this._state, newState);
     if (options?.silent) return; // skip notify
     // Notify every listener even if one of them throws, then report the first
