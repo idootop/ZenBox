@@ -70,12 +70,13 @@ npm install zenbox
 | **State Access**   | ✅ Unified `store.value`          | ⚠️ Explicit `get()` / `set()` |
 | **Scoping**        | ✅ Built-in Provider              | ❌ Global by default          |
 | **Draft updates**  | ✅ Built-in                       | ⚠️ Middleware required        |
-| **Bundle Size**    | **~3.2KB** gzipped (ZenBox code)  | **< 1KB** gzipped             |
+| **Bundle Size**    | **~3.2KB** gzipped                | **~0.9KB** gzipped            |
 
-> Bundle size measures the ZenBox code only, excluding runtime dependencies
-> (`react`, `mutative`, `@del-wang/equals`). A minimal app using `createStore`
-> plus `useStore` lands at about 3.2KB gzipped; importing the whole API is about
-> 5.4KB.
+> Both figures measure a minimal store plus the React hook, bundled with
+> Rolldown and gzipped, excluding peer and runtime dependencies (`react`,
+> `mutative`, `@del-wang/equals`). Importing the whole API costs about 5.4KB for
+> ZenBox and 1.6KB for Zustand, so the gap stays roughly the same in either
+> case.
 
 ## License
 
