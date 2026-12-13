@@ -49,14 +49,22 @@ export function useWatch<T>(
     triggered: false,
     prev: NULL as any,
     deps: null as ZenBox<any>[] | null,
+    subscribedWatch: undefined as undefined | (() => any),
     cleanupDeps: null as null | VoidFunction,
-    cleanupWatchEffect: null as null | void | VoidFunction,
+    cleanupWatchEffect: null as null | VoidFunction,
     watch,
     onChange,
     ...options,
   });
 
   refs.current = { ...refs.current, watch, onChange, ...options };
+
+  // The onChange return value is user input: only a function is a cleanup.
+  const runCleanup = () => {
+    const cleanup = refs.current?.cleanupWatchEffect;
+    refs.current.cleanupWatchEffect = null;
+    if (typeof cleanup === 'function') cleanup();
+  };
 
   const check = useCallback(() => {
     const { initialized, watch, deep, once, immediate } = refs.current;
@@ -67,17 +75,29 @@ export function useWatch<T>(
 
     const [deps, current] = ZenBox.track(() => resolveValue(watch()));
 
-    // Only re-subscribe when the watched dependencies actually changed.
-    if (!sameDeps(refs.current.deps, deps)) {
+    // Re-subscribe when the set of dependencies changed. If the watch function
+    // itself changed, the previous value belongs to another source (a store or
+    // a selector switched), so it must not be compared or reported as a change.
+    const watchChanged =
+      refs.current.subscribedWatch !== undefined &&
+      refs.current.subscribedWatch !== watch;
+    if (watchChanged || !sameDeps(refs.current.deps, deps)) {
       refs.current.cleanupDeps?.();
       const unsubscribes: VoidFunction[] = [];
       for (const dep of deps) {
         unsubscribes.push(dep.subscribe({ onChange: () => check() }));
       }
       refs.current.deps = [...deps];
+      refs.current.subscribedWatch = watch;
       refs.current.cleanupDeps = () => {
         for (const unsubscribe of unsubscribes) unsubscribe();
       };
+    }
+    if (watchChanged) {
+      // A switched source starts from its own value: reset instead of diffing.
+      refs.current.prev = current;
+      refs.current.initialized = true;
+      return;
     }
 
     const equal = deep ? deepEqual : shallowEqual;
@@ -87,13 +107,14 @@ export function useWatch<T>(
       (initialized && !equal(prev, current)) // onChange
     ) {
       refs.current.triggered = true;
-      refs.current.cleanupWatchEffect?.();
-      refs.current.cleanupWatchEffect = refs.current.onChange(current, prev);
+      runCleanup();
+      const cleanup = refs.current.onChange(current, prev);
+      if (typeof cleanup === 'function')
+        refs.current.cleanupWatchEffect = cleanup;
       if (once) {
         refs.current.cleanupDeps?.();
         refs.current.cleanupDeps = null;
-        refs.current.cleanupWatchEffect?.();
-        refs.current.cleanupWatchEffect = null;
+        runCleanup();
       }
     }
     refs.current.prev = current;
@@ -104,7 +125,7 @@ export function useWatch<T>(
 
   useCleanup(() => {
     refs.current.cleanupDeps?.();
-    refs.current.cleanupWatchEffect?.();
+    runCleanup();
     refs.current = null as any;
   });
 
