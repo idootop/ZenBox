@@ -1,0 +1,171 @@
+---
+title: "ZenBox v3.0.0"
+description: "🎉 ZenBox v3.0.0: a simpler provider API, 25% faster updates, and a pile of fixes"
+date: 2026-12-13
+---
+
+ZenBox v3.0.0 is out. It has been a while since v1, and most of the changes came
+from the same place: reading the code again and finding that some things were
+cleverer than they were correct.
+
+This release has three stories — **the provider API**, **performance**, and
+**the bugs that were quietly there all along**.
+
+## 💥 Breaking change: `createProvider` returns three things
+
+The old API returned four items, and the third one was a wrapper object called
+`storeActions`, which existed only to give the functions in `initialState` a way
+back to their own store.
+
+```tsx
+// v2
+const [Provider, useFindStore, , storeActions] = createProvider({
+  score: 0,
+  increase(points) {
+    storeActions.setState((state) => {
+      state.score += points;
+    });
+  },
+});
+```
+
+That wrapper is gone. `createProvider` now returns `[Provider, useFindStore,
+getStore]`, and `getStore()` gives you the store itself:
+
+```tsx
+// v3
+const [Provider, useFindStore, getStore] = createProvider({
+  score: 0,
+  increase(points) {
+    getStore().setState((state) => {
+      state.score += points;
+    });
+  },
+});
+```
+
+Nothing else moves. Component code still calls `useFindStore()`, and inside a
+provider nothing about `useStore`, `useComputed` or `useWatch` changes.
+
+### Migrating
+
+| v2                             | v3                          |
+| ------------------------------ | --------------------------- |
+| `storeActions.getState()`      | `getStore().value`          |
+| `storeActions.setState(next)`  | `getStore().setState(next)` |
+| `storeActions.getStore()`      | `getStore()`                |
+
+It is a find-and-replace in one file per provider factory. The
+[migration guide](/docs/migrating-to-v3) covers the details, the behaviour that
+changed, and the parts that did not.
+
+## ⚡ Performance: draft updates now run on Mutative
+
+Writing `setState((draft) => { draft.count++ })` is the nicest thing about
+ZenBox, and it was also the slowest part: every update went through Immer.
+
+v3 switches the draft engine to [Mutative](https://mutative.js.org/):
+
+| Operation           | v2 (Immer) | v3 (Mutative) | Result          |
+| ------------------- | ---------- | ------------- | --------------- |
+| `setState` (draft)  | 327 ns     | **255-266 ns** | **~25% faster** |
+| `setState` (object) | 27 ns      | 30 ns         | unchanged       |
+| `read`              | 19.8 ns    | 18 ns         | unchanged       |
+
+Measured with `pnpm bench` on the published build; run it yourself, the numbers
+move a little between runs.
+
+On pure state updates Mutative is up to twice as fast as Immer, so the gain is
+bigger the more you rely on `setState((draft) => ...)`.
+
+The behaviour is the same: mutate the draft and return nothing, or return a new
+object to replace the state, and an unchanged draft keeps the original
+reference. `Map` and `Set` drafts work — and now without calling
+`enableMapSet()` first.
+
+We also fixed a real problem while we were in there. `enableMapSet()` used to be
+a module-level call, and the package declares `sideEffects: false`, which means
+a bundler is allowed to delete it. If it did, a draft touching a `Map` or a
+`Set` threw. It now runs once from the store constructor, where nothing can
+remove it.
+
+> **On bundle size:** ZenBox itself is about 3.7KB gzipped. Mutative adds about
+> 15.8KB on top, more than Immer did. We took the trade because the draft path
+> is the hot path; if you never call `setState` with a function, you can skip
+> the engine entirely.
+
+## 🐛 Fixes
+
+### Providers no longer fight over actions
+
+This one was bad. Actions used to resolve "the current provider" from a single
+shared pointer that was overwritten every time a provider rendered. So once a
+second instance mounted, the actions of the **first** instance ran against the
+**second**. Two `<GameProvider>`s on a page meant both games wrote to the same
+state.
+
+Each action call is now bound to the store it belongs to, and nested calls
+restore the caller. An `async` action keeps its instance if you capture
+`getStore()` before the first `await`.
+
+`getStore()` also tells you when you are too early: calling it before any
+provider has mounted throws a sentence instead of returning `null` and failing
+later with `setState is not a function`.
+
+The active store is now recorded on commit rather than during render, so a
+render React discards — concurrent rendering, StrictMode — cannot point it at a
+store that never mounted.
+
+### A throwing listener no longer takes the others down
+
+A write listener that threw stopped every listener after it. Now everyone is
+notified and the first error is rethrown afterwards.
+
+### `useWatch` cleanups only accept functions
+
+`onChange` may return a cleanup function. If it returned anything else truthy —
+a number, a string, an object — the cleanup crashed on unmount. Only functions
+are treated as cleanups now.
+
+### Switching watch sources actually switches
+
+When the watched function changed (you switched to a different store, or a
+different selector), the hook kept diffing against the old source. It now
+re-subscribes and resets its baseline.
+
+### `usePick` keeps its reference
+
+The picked object keeps the same reference while the picked values are equal, so
+`useMemo` and `React.memo` downstream stay effective.
+
+### Importing works without a `process` global
+
+`NODE_ENV` was read directly. In an ESM runtime without a `process` global,
+importing the library threw `ReferenceError: process is not defined`. It is read
+lazily behind a `typeof process` guard now — the same way jotai, zustand and
+react-redux do it — and `useCleanup` no longer calls a different number of hooks
+in development and production.
+
+## ✨ Also in this release
+
+- **Benchmarks**: `pnpm bench` covers reads, updates, notifications and
+  subscription churn.
+- **Tests**: the suite went from a handful to 149 cases, including multi-provider
+  actions, `async` actions, and runtimes without a `process` global.
+
+## 📦 Upgrading
+
+```npm
+npm install zenbox@latest
+```
+
+Then update each `createProvider` call — it is one line per factory. If you never
+used `storeActions`, nothing else should surprise you.
+
+- 📚 [Documentation](https://zenbox.del.wang)
+- 🧭 [Migration guide](https://zenbox.del.wang/docs/migrating-to-v3)
+- 📝 [Changelog](https://github.com/idootop/ZenBox/blob/main/CHANGELOG.md)
+
+---
+
+_Built with ❤️ by [Del Wang](https://github.com/idootop) and the ZenBox community_

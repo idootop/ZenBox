@@ -1,0 +1,126 @@
+---
+title: "ZenBox v3.0.0 发布"
+description: "🎉 ZenBox v3.0.0：更简洁的 Provider API、快 25% 的更新，以及一批问题修复"
+date: 2026-12-13
+---
+
+ZenBox v3.0.0 正式发布。距离 v1 已经过去挺久，这次的改动大多来自同一个原因：重新读代码时发现，有些地方写得比它实际正确的程度更"聪明"。
+
+这次发布讲三件事：**Provider API**、**性能**，以及**那些一直悄悄存在的问题**。
+
+## 💥 破坏性变更：`createProvider` 现在返回三项
+
+旧 API 返回四项，其中第三项是叫 `storeActions` 的包装对象。它存在的唯一目的，是让 `initialState` 里定义的函数能找到自己所属的 store。
+
+```tsx
+// v2
+const [Provider, useFindStore, , storeActions] = createProvider({
+  score: 0,
+  increase(points) {
+    storeActions.setState((state) => {
+      state.score += points;
+    });
+  },
+});
+```
+
+这个包装对象已经移除。`createProvider` 现在返回 `[Provider, useFindStore, getStore]`，`getStore()` 直接给你 store 本身：
+
+```tsx
+// v3
+const [Provider, useFindStore, getStore] = createProvider({
+  score: 0,
+  increase(points) {
+    getStore().setState((state) => {
+      state.score += points;
+    });
+  },
+});
+```
+
+其余部分不变。组件里依然调用 `useFindStore()`；在 Provider 内部，`useStore`、`useComputed`、`useWatch` 的用法完全一样。
+
+### 迁移
+
+| v2                             | v3                          |
+| ------------------------------ | --------------------------- |
+| `storeActions.getState()`      | `getStore().value`          |
+| `storeActions.setState(next)`  | `getStore().setState(next)` |
+| `storeActions.getStore()`      | `getStore()`                |
+
+每个 provider 工厂只需要改一个文件，基本是查找替换。[迁移指南](/cn/docs/migrating-to-v3) 里写了具体细节、行为变化，以及哪些部分保持不变。
+
+## ⚡ 性能：draft 更新改用 Mutative
+
+`setState((draft) => { draft.count++ })` 是 ZenBox 最舒服的写法，但它同时也是最慢的一环：每次更新都要经过 Immer。
+
+v3 把 draft 引擎换成了 [Mutative](https://mutative.js.org/)：
+
+| 操作                | v2 (Immer) | v3 (Mutative)  | 结果        |
+| ------------------- | ---------- | -------------- | ----------- |
+| `setState`（draft） | 327 ns     | **255-266 ns** | **快约 25%** |
+| `setState`（对象）  | 27 ns      | 30 ns          | 基本持平    |
+| 读取                | 19.8 ns    | 18 ns          | 基本持平    |
+
+数据来自 `pnpm bench`，在发布产物上测量；你自己跑一下会看到小幅波动。
+
+在纯状态更新上，Mutative 比 Immer 快最多约两倍，所以用 `setState((draft) => ...)` 越多，收益越明显。
+
+行为完全一致：改 draft 且不返回值，或返回新对象来替换状态；没有任何改动时保持原引用。`Map` 和 `Set` 的 draft 依然可用，而且**不再需要先调用 `enableMapSet()`**。
+
+顺手还修了一个真实隐患。`enableMapSet()` 原本是模块顶层的调用，而包声明了 `sideEffects: false`——这意味着打包器有权把它删掉。一旦被删，操作 `Map` 或 `Set` 的 draft 就会直接报错。现在它只在 store 构造函数里执行一次，没有任何东西能移除它。
+
+> **关于体积：** ZenBox 自身约 3.7KB（gzip）。Mutative 会在其上多出约 15.8KB，比 Immer 更大。我们接受这个取舍，因为 draft 才是热点路径；如果你从不使用函数式 `setState`，可以完全避开这个引擎。
+
+## 🐛 问题修复
+
+### 多个 Provider 不再互相劫持
+
+这个问题比较严重。以前 actions 通过一个共享指针来解析"当前是哪个 Provider"，而这个指针每次渲染都会被覆盖。结果是：第二个实例一旦挂载，**第一个**实例的 actions 就会跑到**第二个**上去执行。一个页面里放两个 `<GameProvider>`，两个游戏就会往同一份状态里写。
+
+现在每次 action 调用都绑定到它所属的 store，嵌套调用会恢复上一层。`async` action 只需在第一个 `await` 之前拿到 `getStore()`，就能保持自己的实例。
+
+`getStore()` 现在也会明确告诉你调用得太早：在任何 Provider 挂载前调用，它会抛出一句清晰的错误，而不是返回 `null`，然后在后面以 `setState is not a function` 的形式失败。
+
+当前活跃 store 改为在 commit 阶段记录，而不是渲染期间。这样 React 丢弃的那次渲染（并发渲染、StrictMode）就不会把它指向一个从未挂载的 store。
+
+### 一个监听器抛错不再拖垮其他监听器
+
+以前写监听器抛错，会中断它后面所有监听器。现在所有监听器都会收到通知，之后的错误再抛出。
+
+### `useWatch` 只把函数当作清理函数
+
+`onChange` 可以返回一个清理函数。如果它返回了别的 truthy 值——数字、字符串、对象——卸载时就会崩溃。现在只有函数会被当作清理逻辑。
+
+### 切换 watch 源真正生效了
+
+当被监听的函数发生变化（切换到另一个 store 或另一个 selector）时，hook 之前仍在和旧数据源比对。现在它会重新订阅并重置基线。
+
+### `usePick` 保持引用稳定
+
+在 pick 的值相等期间，返回的对象保持同一引用，因此下游的 `useMemo` 和 `React.memo` 能继续生效。
+
+### 在没有 `process` 的环境里可以正常导入
+
+之前直接读取 `NODE_ENV`。在没有 `process` 全局对象的 ESM 运行时里，导入库会抛 `ReferenceError: process is not defined`。现在改成在 `typeof process` 守卫后惰性读取——和 jotai、zustand、react-redux 的做法一致——同时 `useCleanup` 在开发和生产环境下不再调用不同数量的 hook。
+
+## ✨ 其他更新
+
+- **基准测试**：`pnpm bench` 覆盖读取、更新、通知和订阅抖动。
+- **测试**：从原先的少量用例扩展到 149 个，包含多实例 actions、`async` actions，以及没有 `process` 全局对象的环境。
+
+## 📦 升级方式
+
+```npm
+npm install zenbox@latest
+```
+
+然后更新每个 `createProvider` 调用——每个工厂一行。如果你从没用过 `storeActions`，其他部分应该不会有意外。
+
+- 📚 [文档](https://zenbox.del.wang/cn)
+- 🧭 [迁移指南](https://zenbox.del.wang/cn/docs/migrating-to-v3)
+- 📝 [更新日志](https://github.com/idootop/ZenBox/blob/main/CHANGELOG.md)
+
+---
+
+_由 [Del Wang](https://github.com/idootop) 和 ZenBox 社区用 ❤️ 打造_
