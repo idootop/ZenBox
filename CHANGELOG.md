@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### 💥 Breaking Changes
 
 - **`createProvider` now returns `[Provider, useFindStore, getStore]`** - The third item `storeActions` was removed. `getStore()` returns the store itself, so `storeActions.getState()` becomes `getStore().value`, `storeActions.setState(next)` becomes `getStore().setState(next)` and `storeActions.getStore()` becomes `getStore()`. See the [migration guide](https://zenbox.del.wang/en/docs/migrating-to-v3).
+- **Immer replaced by Mutative** - Draft-style updates now run on [Mutative](https://mutative.js.org/) instead of Immer, and `immer` is no longer a dependency. Code relying on Immer-only features (patches, `enableMapSet()`, custom plugins) must install `immer` directly. `Map` and `Set` drafts work without an opt-in.
 
 ### 🐛 Bug Fixes
 
@@ -23,7 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Store and subscriptions**
 
 - **Listener isolation** - A throwing write (or read) listener no longer prevents the other listeners from running; the first error is rethrown after everyone was notified.
-- **Draft engine** - Draft-style updates now run on [Mutative](https://mutative.js.org/) instead of Immer. `Map` and `Set` drafts work out of the box, so the `enableMapSet()` module-level call (and the risk of a bundler dropping it under `sideEffects: false`) is gone.
 - **Runtime without `process`** - `NODE_ENV` is read lazily behind a `typeof process` guard, so importing the library no longer throws `ReferenceError: process is not defined` in ESM runtimes without a `process` global.
 
 **Hooks**
@@ -42,10 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `useComputed` uses a single `useReducer`.
 - `useStore` with a `pick` option is O(n) instead of O(n²).
 
-### 📦 Dependencies
-
-- **Removed** `immer`, **added** `mutative`. Mutative is larger on disk (about 18.2 kB gzipped versus about 7.1 kB for the Immer production build) but avoids the development/production dual entry that Immer needs, and no `enableMapSet()` opt-in.
-
 ### ✨ Added
 
 - Store benchmarks: `pnpm bench` (tinybench).
@@ -58,7 +54,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ⚠️ Notes
 
+- **Bundle size** - ZenBox itself (including `@del-wang/equals`) is about 3.7KB gzipped. The draft engine adds about 15.8KB, so an app that calls `setState(updater)` ships roughly 19.5KB in total.
 - `mergeState` still drops unknown keys, but outside of production it now logs a `console.warn` so that typos do not look like a lost update.
+- `useWatch` returns the value from the previous render. Treat it as the last witnessed value, not a live read; use the store or `useStore` when you need the current state.
 
 ## [2.2.0] - 2025-12-28
 
