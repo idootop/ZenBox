@@ -2,6 +2,7 @@ import {
   createContext,
   type PropsWithChildren,
   useContext,
+  useEffect,
   useRef,
 } from 'react';
 
@@ -11,10 +12,10 @@ import { mergeState } from '../utils.js';
 /**
  * Create isolated, component-scoped stores with React Context integration.
  *
- * Every mounted provider owns its own store. `actions` exists so the plain
- * functions defined in `initialState` can read and write that store: each action
- * call is bound to the store it belongs to before it runs, so several instances
- * never affect each other. Inside an `async` action, capture `getStore()`
+ * Every mounted provider owns its own store. `getStore()` exists so the plain
+ * functions defined in `initialState` can read and write that store: each call
+ * is bound to the store it belongs to before it runs, so several instances
+ * never affect each other. Inside an `async` function, capture `getStore()`
  * before the first `await` to keep that binding. Inside components, use the
  * store returned by `useFindStore()`.
  *
@@ -23,11 +24,11 @@ import { mergeState } from '../utils.js';
  * @example
  *
  * ```tsx
- * const [SessionProvider, useFindSessionStore, actions] = createProvider({
+ * const [SessionProvider, useFindSessionStore, getStore] = createProvider({
  *  sessionId: null,
  *  isAuthenticated: false,
  *  logout: () => {
- *    actions.setState({ sessionId: null, isAuthenticated: false });
+ *    getStore().setState({ sessionId: null, isAuthenticated: false });
  *  },
  * });
  *
@@ -68,7 +69,14 @@ export function createProvider<T extends State>(initialState: T) {
    * action returns, the pointer is restored and a later call resolves to
    * whatever store was activated last.
    */
-  const getStore = () => active!;
+  const getStore = (): ZenBox<T> => {
+    if (!active) {
+      throw new Error(
+        'getStore: no provider is mounted yet. Render the provider returned by createProvider() before calling getStore().',
+      );
+    }
+    return active;
+  };
 
   const StoreContext = createContext<ZenBox<T> | null>(null);
 
@@ -107,8 +115,15 @@ export function createProvider<T extends State>(initialState: T) {
         createStore(mergeState(initialState, props.initialState)),
       );
     }
-    // Outside of an action `getStore()` falls back to the last activated store.
-    active = refs.current;
+
+    // Activate on commit, not during render: a render that React discards
+    // (concurrent rendering, StrictMode) must not leave the pointer on a store
+    // that never mounted. This also handles the second StrictMode mount.
+    // No dependency list: whichever provider rendered last owns the pointer,
+    // which matches "the most recently activated instance".
+    useEffect(() => {
+      active = refs.current;
+    });
 
     return (
       <StoreContext.Provider value={refs.current}>
