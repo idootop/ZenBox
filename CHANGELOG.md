@@ -13,11 +13,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 🐛 Bug Fixes
 
+**Providers**
+
 - **Multiple providers of one factory** - Actions used to resolve the provider that was activated last, so a second instance would hijack the actions of the first. Each action call is now bound to its own store, and nested calls restore the caller.
 - **`async` actions keep their instance** - Capture `getStore()` before the first `await` and it stays bound to the instance that started the action.
+- **`getStore()` before mount** - Now throws a descriptive error instead of returning `null`, which used to fail later with `setState is not a function`.
+- **Store activation timing** - The active store is recorded on commit instead of during render, so a render React discards (concurrent rendering, StrictMode) cannot point it at a store that never mounted.
+
+**Store and subscriptions**
+
 - **Listener isolation** - A throwing write (or read) listener no longer prevents the other listeners from running; the first error is rethrown after everyone was notified.
+- **Immer plugins** - `enableMapSet()` runs once from the store constructor instead of at module scope. As a module scope call it was a side effect that bundlers may drop because the package declares `sideEffects: false`, and without it a draft touching a `Map` or a `Set` throws.
+- **Runtime without `process`** - `NODE_ENV` is read lazily behind a `typeof process` guard, so importing the library no longer throws `ReferenceError: process is not defined` in ESM runtimes without a `process` global.
+
+**Hooks**
+
 - **`useWatch` cleanups** - Only a function returned by `onChange` is treated as a cleanup. A truthy non-function return used to crash on unmount.
 - **Switching watch sources** - When the watch function changes (a store or selector is switched), the hook re-subscribes and resets its baseline instead of diffing against the previous source.
+- **`useCleanup` hook order** - The environment check no longer changes the number of hooks between development and production, so the hook order is stable at runtime.
 - **`usePick` reference stability** - The picked object keeps the same reference while the picked values are equal, so downstream `useMemo`/`React.memo` stay effective.
 - **`useStore` with a `pick` option** - Builds the picked object in one pass instead of spreading it per key.
 
@@ -25,12 +38,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `useWatch` re-subscribes only when its dependency set changes, instead of on every update.
 - `useWatchEffect` no longer re-runs on a plain re-render.
-- `enableMapSet` runs once at module scope instead of for every store.
 - `useComputed` uses a single `useReducer`.
+- `useStore` with a `pick` option is O(n) instead of O(n²).
 
 ### ✨ Added
 
 - Store benchmarks: `pnpm bench` (tinybench).
+- Tests for listener isolation, subscription efficiency, pick stability, provider instances, `async` actions and runtimes without a `process` global (149 cases total).
+
+### 🗂️ Docs
+
+- New v3 migration guide in English and Chinese ([EN](https://zenbox.del.wang/en/docs/migrating-to-v3) / [中文](https://zenbox.del.wang/cn/docs/migrating-to-v3)).
+- Clarified when to use `getStore()` versus `useFindStore()`, and how to keep the instance across an `await`.
 
 ### ⚠️ Notes
 
