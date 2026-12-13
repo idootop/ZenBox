@@ -1,0 +1,8 @@
+allowBuilds:
+  '@tailwindcss/oxide': true
+  esbuild: true
+  sharp: true
+
+overrides:
+  mdast-util-to-hast: ^13.2.1
+  source-map-js: ^1.2.2

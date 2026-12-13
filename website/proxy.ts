@@ -4,10 +4,7 @@ import type { NextFetchEvent, NextRequest } from 'next/server';
 
 const i18nMiddleware = createI18nMiddleware(i18n);
 
-export default function middleware(
-  request: NextRequest,
-  event: NextFetchEvent,
-) {
+export default function proxy(request: NextRequest, event: NextFetchEvent) {
   // Skip redirect for root path
   if (request.nextUrl.pathname === '/') {
     return;

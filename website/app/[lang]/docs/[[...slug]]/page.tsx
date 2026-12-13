@@ -16,7 +16,8 @@ export default async function Page(props: {
   const page = source.getPage(slug, lang);
   if (!page) notFound();
 
-  const MDX = page.data.body;
+  // Content loads on demand since Fumadocs MDX 16.
+  const { body: MDX, toc } = await page.data.load();
 
   let path = page.url.replace(`/${lang}/docs`, '/website/content/docs');
   if (path === '/website/content/docs') {
@@ -33,7 +34,7 @@ export default async function Page(props: {
         path: path + (lang === 'cn' ? '.cn.mdx' : '.mdx'),
       }}
       lastUpdate={page.data.lastModified}
-      toc={page.data.toc}
+      toc={toc}
     >
       <DocsTitle>{page.data.title}</DocsTitle>
       <DocsDescription>{page.data.description}</DocsDescription>

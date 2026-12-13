@@ -26,10 +26,12 @@ export default async function Page(props: PageProps) {
   const page = blog.getPage([slug], lang);
   if (!page) notFound();
 
+  const { body: MDX } = await page.data.load();
+
   return (
     <main className="mx-auto my-2 w-full max-w-[960px] p-4">
       <div className="flex flex-col gap-4">
-        <p className="font-bold text-gray-500 text-sm">
+        <p className="text-sm font-bold text-gray-500">
           {new Date(page.data.date).toLocaleDateString(
             lang === 'cn' ? 'zh-CN' : 'en-US',
             {
@@ -40,14 +42,14 @@ export default async function Page(props: PageProps) {
             },
           )}
         </p>
-        <h1 className="font-bold text-4xl dark:text-[var(--color-fd-primary)]">
+        <h1 className="text-4xl font-bold dark:text-[var(--color-fd-primary)]">
           {page.data.title}
         </h1>
         <p className="text-gray-500">{page.data.description}</p>
       </div>
       <hr className="my-4 w-full" />
       <article className="prose">
-        <page.data.body components={getMDXComponents()} />
+        <MDX components={getMDXComponents()} />
       </article>
     </main>
   );
