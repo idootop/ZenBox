@@ -5,32 +5,50 @@ description: Create isolated, component-scoped stores with React Context integra
 
 ## When to Use Providers
 
-Perfect for state that should be **isolated per feature** (one global instance
-per factory):
+Perfect for state that should be **isolated per component instance**:
 
 - Modal or dialog state
 - Form state that shouldn't persist
 - Tab or accordion panel state
 - Feature-specific state that shouldn't be global
 
-> **One provider instance per factory**
+> **Several instances are supported**
 >
-> The `Provider` returned by `createProvider` is meant to be mounted **once**,
-> its store being the single, static instance of that factory. Isolation inside
-> the tree comes from React Context, but `actions` only tracks the store that
-> was mounted **last**. Mounting several providers of the same factory is
-> therefore **not supported**: each subtree keeps reading its own store while
-> `actions` reaches only one of them, leaving the state inconsistent.
+> Each mounted `Provider` owns its own store, and the `actions` used inside an
+> action method always resolve to **that** instance: the call is bound to its
+> own store before it runs, so two instances never touch each other's state.
+> Nested calls (an action of one instance calling an action of another) restore
+> the caller afterwards.
 >
-> Call `createProvider()` once per instance if you need several independent
-> instances.
+> Code that runs **outside** of any action (for example a `setTimeout` callback
+> that calls `actions` later) has no owner and falls back to the store that was
+> activated last. For `async` actions, capture the store first (see below).
+
+### Keeping the instance across `await`
+
+An `async` action loses its binding as soon as it suspends. Call `getStore()`
+**before** the first `await` to capture the store of the instance that started
+the action, and use it afterwards:
+
+```tsx
+const [GameProvider, useFindGameStore, getStore] = createProvider({
+  score: 0,
+  async increaseScore(points: number) {
+    const store = getStore(); // bound to this instance
+    await saveToServer(points);
+    store.setState((state) => {
+      state.score += points;
+    });
+  },
+});
+```
 
 ## API Reference
 
 ### Syntax
 
 ```tsx
-const [Provider, useFindStore, storeActions] = createProvider(initialState);
+const [Provider, useFindStore, getStore] = createProvider(initialState);
 ```
 
 ### Parameters
@@ -43,10 +61,10 @@ A tuple containing:
 
 - `Provider`: React component that provides isolated store instance to children
 - `useFindStore`: Hook to access the store instance within provider tree
-- `storeActions`: Utility object with `getStore`, `getState`, `setState`
-  methods. It exists so the plain functions defined in `initialState` can read
-  and write the store (see "Provider with Actions" below); inside components,
-  use the store returned by `useFindStore()` instead.
+- `getStore`: Returns the store of the current provider instance. It exists so
+  the plain functions defined in `initialState` can read and write the store
+  (see "Provider with Actions" below); inside components, use the store
+  returned by `useFindStore()` instead.
 
 ## Examples
 
@@ -99,7 +117,7 @@ use hooks. That is what `actions` is for: it lets those plain functions reach th
 provider's store. In components, prefer the store from `useFindStore()`.
 
 ```tsx
-const [GameProvider, useFindGameStore, gameActions] = createProvider({
+const [GameProvider, useFindGameStore, getStore] = createProvider({
   // State
   score: 0,
   level: 1,
@@ -108,7 +126,7 @@ const [GameProvider, useFindGameStore, gameActions] = createProvider({
 
   // Actions
   increaseScore(points) {
-    gameActions.setState((state) => {
+    getStore().setState((state) => {
       state.score += points;
       // Auto level-up every 1000 points
       if (state.score >= state.level * 1000) {
@@ -118,7 +136,7 @@ const [GameProvider, useFindGameStore, gameActions] = createProvider({
   },
 
   loseLife() {
-    gameActions.setState((state) => {
+    getStore().setState((state) => {
       state.lives -= 1;
       if (state.lives <= 0) {
         state.gameState = "gameOver";
@@ -127,7 +145,7 @@ const [GameProvider, useFindGameStore, gameActions] = createProvider({
   },
 
   resetGame() {
-    gameActions.setState((state) => {
+    getStore().setState((state) => {
       state.score = 0;
       state.level = 1;
       state.lives = 3;
@@ -208,11 +226,11 @@ function App() {
 | **Scope**              | Component tree              | Global application   |
 | **Isolation**          | ✅ Subtrees stay separate   | ❌ Shared across app |
 | **Context**            | ✅ React Context            | ❌ Direct access     |
-| **Multiple instances** | ⚠️ One per factory          | ❌ Single instance   |
+| **Multiple instances** | ✅ Independent              | ❌ Single instance   |
 | **Best for**           | Modals, forms, widgets      | App state, user data |
 
-For several independent instances, call `createProvider()` once per instance
-(each gets its own factory and `actions`) instead of reusing one factory.
+Each mounted provider gets its own store, and `actions` inside an action method
+resolves to the instance that owns it.
 
 ## Best Practices
 
@@ -260,3 +278,4 @@ const [AuthProvider] = createProvider({
 - [`createStore`](./createStore) - Global store creation
 - [`useStore`](../hooks/useStore) - Subscribe to store changes
 - [`useComputed`](../hooks/useComputed) - Derived reactive values
+

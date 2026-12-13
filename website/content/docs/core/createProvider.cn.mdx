@@ -5,24 +5,41 @@ description: 创建组件隔离的 store，适用于局部状态管理
 
 ## 何时使用 Provider
 
-适用于需要**按功能模块隔离**的状态（一个工厂对应一个全局实例）：
+适用于需要**按组件实例隔离**的状态：
 
 - 模态框或对话框状态
 - 不应持久化的表单状态
 - 不应全局化的功能特定状态
 
-> **一个工厂只对应一个全局实例**
+> **支持多实例**
 >
-> `createProvider` 返回的 `Provider` 应当在整个应用中**只挂载一次**，它的 store 就是该工厂的全局唯一实例。组件内部的隔离（`useFindStore`）是通过 React Context 实现的，但 `actions` 只记录**最后挂载**的那个 store。因此同时挂载同一工厂的多个 `Provider` 属于**不支持**的用法：各子树仍然读各自的 store，而 `actions` 只会命中其中一个，状态会变得不一致。
+> 每个挂载的 `Provider` 都拥有自己的 store，动作方法里使用的 `actions` 总会解析到**它自己所属**的那个实例：调用前会把指针绑定到该实例，因此两个实例不会互相影响。嵌套调用（一个实例的动作调用另一个实例的动作）结束后会恢复调用者。
 >
-> 如果需要多个相互独立的实例，请为每个实例分别调用 `createProvider()`。
+> 在**动作之外**执行的代码（例如稍后才调用 `getStore()` 的 `setTimeout` 回调）没有归属，会退回到最后激活的那个 store。异步动作请先捕获 store（见下文）。
+
+### 在 await 之后保持实例
+
+`async` 动作一旦挂起，绑定就会失效。请在第一个 `await` **之前**调用 `getStore()`，捕获发起该动作的实例，之后再使用：
+
+```tsx
+const [GameProvider, useFindGameStore, getStore] = createProvider({
+  score: 0,
+  async increaseScore(points: number) {
+    const store = getStore(); // 绑定到当前实例
+    await saveToServer(points);
+    store.setState((state) => {
+      state.score += points;
+    });
+  },
+});
+```
 
 ## API 参考
 
 ### 语法
 
 ```tsx
-const [Provider, useFindStore, storeActions] = createProvider(initialState);
+const [Provider, useFindStore, getStore] = createProvider(initialState);
 ```
 
 ### 参数
@@ -35,7 +52,7 @@ const [Provider, useFindStore, storeActions] = createProvider(initialState);
 
 - `Provider`: 为子组件提供隔离 store 实例的 React 组件
 - `useFindStore`: 在 provider 树中访问 store 实例的 hook
-- `storeActions`: 包含 `getStore`、`getState`、`setState` 方法的工具对象。主要用于在 `initialState` 中定义的纯函数里读写状态（请参考下方“带 actions 的 Provider”示例），组件内请直接使用 `useFindStore()` 拿到的 store。
+- `getStore`: 返回当前 provider 实例的 store。主要用于在 `initialState` 中定义的纯函数里读写状态（请参考下方“带操作的 Provider”示例），组件内请直接使用 `useFindStore()` 拿到的 store。
 
 ## 示例
 
@@ -86,7 +103,7 @@ function App() {
 操作函数定义在 `initialState` 中，运行在 React 之外，因此不能使用 hook。`actions` 就是让这些纯函数能够读写 provider 的 store。组件内部请优先使用 `useFindStore()` 返回的 store。
 
 ```tsx
-const [GameProvider, useFindGameStore, gameActions] = createProvider({
+const [GameProvider, useFindGameStore, getStore] = createProvider({
   // 状态
   score: 0,
   level: 1,
@@ -95,7 +112,7 @@ const [GameProvider, useFindGameStore, gameActions] = createProvider({
 
   // 操作
   increaseScore(points) {
-    gameActions.setState((state) => {
+    getStore().setState((state) => {
       state.score += points;
       // 每1000分自动升级
       if (state.score >= state.level * 1000) {
@@ -105,7 +122,7 @@ const [GameProvider, useFindGameStore, gameActions] = createProvider({
   },
 
   loseLife() {
-    gameActions.setState((state) => {
+    getStore().setState((state) => {
       state.lives -= 1;
       if (state.lives <= 0) {
         state.gameState = "gameOver";
@@ -114,7 +131,7 @@ const [GameProvider, useFindGameStore, gameActions] = createProvider({
   },
 
   resetGame() {
-    gameActions.setState((state) => {
+    getStore().setState((state) => {
       state.score = 0;
       state.level = 1;
       state.lives = 3;
@@ -195,10 +212,10 @@ function App() {
 | **作用域** | 组件树             | 全局应用           |
 | **隔离性** | ✅ 子树间不串扰    | ❌ 应用间共享      |
 | **上下文** | ✅ React Context   | ❌ 直接访问        |
-| **多实例** | ⚠️ 同一工厂仅一个  | ❌ 单一实例        |
+| **多实例** | ✅ 相互独立        | ❌ 单一实例        |
 | **适用于** | 模态框、表单、组件 | 应用状态、用户数据 |
 
-需要多个相互独立的实例时，请为每个实例分别调用 `createProvider()`（各自拥有独立的工厂和 `actions`），不要复用同一个工厂。
+每个挂载的 Provider 都有独立的 store，动作方法中的 `actions` 会解析到所属实例。
 
 ## 最佳实践
 

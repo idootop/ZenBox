@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-13
+
+### 💥 Breaking Changes
+
+- **`createProvider` now returns `[Provider, useFindStore, getStore]`** - The third item `storeActions` was removed. `getStore()` returns the store itself, so `storeActions.getState()` becomes `getStore().value`, `storeActions.setState(next)` becomes `getStore().setState(next)` and `storeActions.getStore()` becomes `getStore()`. See the [migration guide](https://zenbox.del.wang/en/docs/migrating-to-v3).
+
+### 🐛 Bug Fixes
+
+- **Multiple providers of one factory** - Actions used to resolve the provider that was activated last, so a second instance would hijack the actions of the first. Each action call is now bound to its own store, and nested calls restore the caller.
+- **`async` actions keep their instance** - Capture `getStore()` before the first `await` and it stays bound to the instance that started the action.
+- **Listener isolation** - A throwing write (or read) listener no longer prevents the other listeners from running; the first error is rethrown after everyone was notified.
+- **`useWatch` cleanups** - Only a function returned by `onChange` is treated as a cleanup. A truthy non-function return used to crash on unmount.
+- **Switching watch sources** - When the watch function changes (a store or selector is switched), the hook re-subscribes and resets its baseline instead of diffing against the previous source.
+- **`usePick` reference stability** - The picked object keeps the same reference while the picked values are equal, so downstream `useMemo`/`React.memo` stay effective.
+- **`useStore` with a `pick` option** - Builds the picked object in one pass instead of spreading it per key.
+
+### ⚡ Performance
+
+- `useWatch` re-subscribes only when its dependency set changes, instead of on every update.
+- `useWatchEffect` no longer re-runs on a plain re-render.
+- `enableMapSet` runs once at module scope instead of for every store.
+- `useComputed` uses a single `useReducer`.
+
+### ✨ Added
+
+- Store benchmarks: `pnpm bench` (tinybench).
+
+### ⚠️ Notes
+
+- `mergeState` still drops unknown keys, but outside of production it now logs a `console.warn` so that typos do not look like a lost update.
+
 ## [2.2.0] - 2025-12-28
 
 - fix: improve useStore inference for non-strict TypeScript

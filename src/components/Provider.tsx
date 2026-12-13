@@ -5,21 +5,18 @@ import {
   useRef,
 } from 'react';
 
-import { createStore, type State, type StateSetter, ZenBox } from '../core.js';
-import { useCleanup } from '../hooks/useCleanup.js';
+import { createStore, type State, type ZenBox } from '../core.js';
 import { mergeState } from '../utils.js';
 
 /**
- * Create a component-scoped store with React Context integration.
+ * Create isolated, component-scoped stores with React Context integration.
  *
- * Mount the returned provider **once**: its store is the single, static
- * instance of this factory. `actions` exists so the plain functions defined in
- * `initialState` can read and write that store; inside components use the store
- * returned by `useFindStore()` instead.
- *
- * Rendering several providers of the same factory is not supported: each
- * subtree keeps reading its own store while `actions` only reaches the store
- * mounted last. Call `createProvider()` once per instance if you need several.
+ * Every mounted provider owns its own store. `actions` exists so the plain
+ * functions defined in `initialState` can read and write that store: each action
+ * call is bound to the store it belongs to before it runs, so several instances
+ * never affect each other. Inside an `async` action, capture `getStore()`
+ * before the first `await` to keep that binding. Inside components, use the
+ * store returned by `useFindStore()`.
  *
  * @link https://zenbox.del.wang/en/docs/core/createProvider
  *
@@ -56,44 +53,65 @@ import { mergeState } from '../utils.js';
  * ```
  */
 export function createProvider<T extends State>(initialState: T) {
-  // The factory is meant to have a single mounted provider, so `actions`
-  // always resolves to it. Rendering a second provider of the same factory
-  // would point this at the newer store (unsupported, see above).
-  let currentStore: ZenBox<T> | null = null;
+  // The store the currently running action belongs to. Actions are plain
+  // functions defined in `initialState`, so they cannot receive the store as an
+  // argument; instead every action call points this at its own store for the
+  // duration of the call (`bindStoreToMethods`). Nested calls restore the
+  // previous value, so calling into another instance does not steal the caller.
+  let active: ZenBox<T> | null = null;
 
-  const getStore = () => currentStore!;
-  const getState = () => currentStore?.value;
-  const setState: StateSetter<T> = (newState, options) => {
-    currentStore?.setState(newState, options);
-  };
+  /**
+   * The store of the action currently running, or the last activated one when
+   * called outside of an action.
+   *
+   * Capture the result before an `await`: once the synchronous part of an
+   * action returns, the pointer is restored and a later call resolves to
+   * whatever store was activated last.
+   */
+  const getStore = () => active!;
 
   const StoreContext = createContext<ZenBox<T> | null>(null);
+
+  /**
+   * Point `getStore()` at `store` while the functions it defines run. The
+   * pointer is restored afterwards, so nested calls keep the outer caller.
+   */
+  const bindStoreToMethods = (store: ZenBox<T>) => {
+    const state = store.value as Record<string, any>;
+    for (const key in state) {
+      const fn = state[key];
+      if (typeof fn !== 'function') continue;
+      state[key] = function boundMethod(this: unknown, ...args: unknown[]) {
+        const previous = active;
+        active = store;
+        try {
+          return fn.apply(store, args);
+        } finally {
+          active = previous;
+        }
+      };
+    }
+    return store;
+  };
 
   function StoreProvider(
     props: PropsWithChildren<{
       initialState?: Partial<T>;
     }>,
   ) {
-    const refs = useRef({
-      unsubscribe: null as (() => void) | null,
+    const refs = useRef<ZenBox<T> | null>(null);
+    if (!refs.current) {
       // Created once per mount: `initialState` below only seeds the store, so a
       // later change to the prop must not reset state that already moved on.
-      store: createStore(mergeState(initialState, props.initialState)),
-    });
-
-    refs.current.unsubscribe?.();
-    refs.current.unsubscribe = ZenBox.subscribeRead((store) => {
-      if (store === refs.current.store) {
-        currentStore = store;
-      }
-    });
-
-    useCleanup(() => {
-      refs.current.unsubscribe?.();
-    });
+      refs.current = bindStoreToMethods(
+        createStore(mergeState(initialState, props.initialState)),
+      );
+    }
+    // Outside of an action `getStore()` falls back to the last activated store.
+    active = refs.current;
 
     return (
-      <StoreContext.Provider value={refs.current.store}>
+      <StoreContext.Provider value={refs.current}>
         {props.children}
       </StoreContext.Provider>
     );
@@ -107,9 +125,5 @@ export function createProvider<T extends State>(initialState: T) {
     return storeContext;
   }
 
-  return [
-    StoreProvider,
-    useFindStore,
-    { getStore, getState, setState },
-  ] as const;
+  return [StoreProvider, useFindStore, getStore] as const;
 }

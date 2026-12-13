@@ -1,0 +1,112 @@
+---
+title: Migrating to v3
+description: What changed in ZenBox v3 and how to upgrade from v2
+---
+
+## Overview
+
+ZenBox v3 reworks how `createProvider` exposes its store, so that a provider can
+be mounted **more than once** and still keep its instances apart.
+
+## Breaking change: `createProvider` returns three items
+
+`createProvider` now returns `[Provider, useFindStore, getStore]`. The previous
+third item, `storeActions`, is gone; `getStore()` replaces it and returns the
+store itself.
+
+### Before (v2)
+
+```tsx
+const [CounterProvider, useFindCounterStore, storeActions] = createProvider({
+  count: 0,
+  increment() {
+    const state = storeActions.getState();
+    storeActions.setState({ ...state, count: state.count + 1 });
+  },
+});
+```
+
+### After (v3)
+
+```tsx
+const [CounterProvider, useFindCounterStore, getStore] = createProvider({
+  count: 0,
+  increment() {
+    const store = getStore();
+    store.setState((state) => {
+      state.count++;
+    });
+  },
+});
+```
+
+## Migration table
+
+| v2 | v3 |
+| --- | --- |
+| `const [, , storeActions] = createProvider(...)` | `const [, , getStore] = createProvider(...)` |
+| `storeActions.getState()` | `getStore().value` |
+| `storeActions.setState(next)` | `getStore().setState(next)` |
+| `storeActions.getStore()` | `getStore()` |
+
+Inside a component, keep using the store returned by `useFindStore()`:
+
+```tsx
+function Counter() {
+  const store = useFindCounterStore();
+  return <button onClick={() => store.value.increment()}>{store.value.count}</button>;
+}
+```
+
+## Behaviour changes
+
+### Several providers of the same factory now work
+
+In v2, `storeActions` pointed at whichever provider was activated last, so
+rendering a second provider of one factory made the actions of the first one
+write into the second. This is fixed:
+
+```tsx
+<div>
+  <CounterProvider initialState={{ count: 0 }}>
+    <Counter /> {/* only this one changes when its own action runs */}
+  </CounterProvider>
+  <CounterProvider initialState={{ count: 100 }}>
+    <Counter />
+  </CounterProvider>
+</div>
+```
+
+Each action call is bound to its own store before it runs, and nested calls
+(an action of one instance calling an action of another) restore the caller.
+
+### `async` actions keep their instance
+
+An action that suspends loses its binding, so capture the store **before** the
+first `await`:
+
+```tsx
+async increaseScore(points: number) {
+  const store = getStore(); // captured while the action still owns the binding
+  await saveToServer(points);
+  store.setState((state) => {
+    state.score += points;
+  });
+}
+```
+
+Code that runs completely **outside** of any action (for example a `setTimeout`
+callback that calls `getStore()` later) has no owner and resolves to the store
+that was activated last.
+
+### Unknown keys in `setState` now warn in development
+
+`setState` still drops keys that are not part of the state, but outside of
+production a `console.warn` now reports them so that a typo or a missing field
+does not silently look like a lost update.
+
+## Unchanged
+
+`createStore`, `useStore`, `useComputed`, `usePick`, `useWatch`,
+`useWatchEffect`, `Watch`, `Memo`, `useBox`, `useProvide` and `useInject` keep
+their existing signatures and behaviour.

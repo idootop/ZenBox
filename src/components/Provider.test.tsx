@@ -8,14 +8,14 @@ import { createProvider } from './Provider.js';
 
 describe('createProvider', () => {
   it('should create provider components and hooks', () => {
-    const [StoreProvider, useFindStore, { getStore, getState, setState }] =
-      createProvider({ count: 0, name: 'test' });
+    const [StoreProvider, useFindStore, getStore] = createProvider({
+      count: 0,
+      name: 'test',
+    });
 
     expect(StoreProvider).toBeInstanceOf(Function);
     expect(useFindStore).toBeInstanceOf(Function);
     expect(getStore).toBeInstanceOf(Function);
-    expect(getState).toBeInstanceOf(Function);
-    expect(setState).toBeInstanceOf(Function);
   });
 
   it('should provide store context to children', () => {
@@ -195,12 +195,13 @@ describe('createProvider', () => {
   });
 
   it('should allow getStore to access store instance within provider methods', () => {
-    const [StoreProvider, useFindStore, { getStore }] = createProvider({
+    const factory = createProvider({
       value: 1,
       triple() {
         return getStore().value.value * 3;
       },
     });
+    const [StoreProvider, useFindStore, getStore] = factory;
 
     function TestChild() {
       const store = useFindStore();

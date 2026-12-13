@@ -6,39 +6,39 @@ icon: Network
 
 ## Why Use Providers?
 
-Providers create **feature-scoped stores**: the provider's subtree gets its own store, separate from the global `createStore` state and from any other provider factory. Each factory is meant to be mounted once as the single, static instance of that store (its `actions` only track the last mounted store), so create one factory per feature rather than one per rendered component.
+Providers create **isolated store instances**: every mounted provider owns its own store, separate from the global `createStore` state and from any other provider instance. Actions defined in `initialState` always run against the instance that owns them, so a component rendered several times (tabs, list rows, split views) keeps its state independent.
 
-> If the same component really needs one store per mounted instance, create one `createProvider()` per instance instead of reusing a single factory across several mounts.
+> Code that runs outside of any action (for example a `setTimeout` callback calling `actions` later) has no owner and falls back to the store activated last. Call actions from within another action or from the component that owns the store.
 
 ## Creating a Provider
 
 Use `createProvider` to create isolated, component-scoped stores:
 
 ```tsx
-const [Provider, useFindStore, storeActions] = createProvider(initialState);
+const [Provider, useFindStore, getStore] = createProvider(initialState);
 ```
 
-For example, you can create a provider for a scoped store with `actions` like this:
+For example, you can reach the scoped store from a plain function like this:
 
 ```tsx
-const [CounterStoreProvider, useFindCounterStore, storeActions] =
-  createProvider({
-    count: 0,
-    increment() {
-      // Access store actions within the provider scope
-      const state = storeActions.getState();
-      storeActions.setState({
-        ...state,
-        count: state.count + 1,
-      });
-    },
-  });
+const [CounterStoreProvider, useFindCounterStore, getStore] = createProvider({
+  count: 0,
+  increment() {
+    // getStore() returns the store of the current instance
+    const store = getStore();
+    store.setState((state) => {
+      state.count++;
+    });
+  },
+});
 ```
 
 **Notes:**
 
-- The `storeActions` can **ONLY** be used within the initial state's `actions` function
-- You can use `useFindStore` to get the store instance from the provider
+- `getStore` is for the methods defined in the initial state; inside components
+  use `useFindStore`
+- In an `async` method, capture `const store = getStore()` before the first
+  `await` and use it afterwards
 - It's very similar to Vue's `provide` / `inject` pattern
 
 ## Multiple Isolated Instances

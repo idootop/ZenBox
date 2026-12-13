@@ -6,6 +6,8 @@
     "index",
     "quick-start",
     "why-zenbox",
+    "---升级指南---",
+    "migrating-to-v3",
     "---使用指南---",
     "usage-guide/how-to-create-and-update-store",
     "usage-guide/use-store-value",

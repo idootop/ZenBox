@@ -1,0 +1,99 @@
+---
+title: 升级到 v3
+description: ZenBox v3 的变更内容以及如何从 v2 升级
+---
+
+## 概览
+
+ZenBox v3 重构了 `createProvider` 暴露 store 的方式，使同一工厂的 Provider 可以被**多次挂载**，并且各实例互不干扰。
+
+## 破坏性变更：`createProvider` 现在返回三项
+
+`createProvider` 现在返回 `[Provider, useFindStore, getStore]`。原来的第三项 `storeActions` 已移除，由 `getStore()` 取代，它直接返回 store 本身。
+
+### 升级前（v2）
+
+```tsx
+const [CounterProvider, useFindCounterStore, storeActions] = createProvider({
+  count: 0,
+  increment() {
+    const state = storeActions.getState();
+    storeActions.setState({ ...state, count: state.count + 1 });
+  },
+});
+```
+
+### 升级后（v3）
+
+```tsx
+const [CounterProvider, useFindCounterStore, getStore] = createProvider({
+  count: 0,
+  increment() {
+    const store = getStore();
+    store.setState((state) => {
+      state.count++;
+    });
+  },
+});
+```
+
+## 迁移对照表
+
+| v2 | v3 |
+| --- | --- |
+| `const [, , storeActions] = createProvider(...)` | `const [, , getStore] = createProvider(...)` |
+| `storeActions.getState()` | `getStore().value` |
+| `storeActions.setState(next)` | `getStore().setState(next)` |
+| `storeActions.getStore()` | `getStore()` |
+
+组件内部仍然使用 `useFindStore()` 返回的 store：
+
+```tsx
+function Counter() {
+  const store = useFindCounterStore();
+  return <button onClick={() => store.value.increment()}>{store.value.count}</button>;
+}
+```
+
+## 行为变更
+
+### 同一工厂的多个 Provider 现在可以正常工作
+
+在 v2 中，`storeActions` 指向最后激活的那个 Provider，因此渲染第二个 Provider 后，第一个实例的 actions 会写进第二个实例。该问题已修复：
+
+```tsx
+<div>
+  <CounterProvider initialState={{ count: 0 }}>
+    <Counter /> {/* 只有它自己的动作生效时才会变 */}
+  </CounterProvider>
+  <CounterProvider initialState={{ count: 100 }}>
+    <Counter />
+  </CounterProvider>
+</div>
+```
+
+每次动作调用前都会先绑定到它所属的 store；嵌套调用（一个实例的动作调用另一个实例的动作）结束后会恢复调用者。
+
+### `async` 动作可以保持实例
+
+动作一旦挂起就会失去绑定，因此请在第一个 `await` **之前**捕获 store：
+
+```tsx
+async increaseScore(points: number) {
+  const store = getStore(); // 在动作仍持有绑定时捕获
+  await saveToServer(points);
+  store.setState((state) => {
+    state.score += points;
+  });
+}
+```
+
+完全在**动作之外**执行的代码（例如稍后才调用 `getStore()` 的 `setTimeout` 回调）没有归属，会解析到最后激活的那个 store。
+
+### `setState` 的未知字段会在开发环境告警
+
+`setState` 仍然会丢弃不属于该状态的字段，但在非生产环境下会通过 `console.warn` 提示，避免拼写错误或漏字段看起来像"更新丢失"。
+
+## 保持不变
+
+`createStore`、`useStore`、`useComputed`、`usePick`、`useWatch`、`useWatchEffect`、`Watch`、`Memo`、`useBox`、`useProvide`、`useInject` 的签名与行为均保持不变。

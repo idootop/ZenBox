@@ -6,43 +6,39 @@ icon: Network
 
 ## 为什么使用 Provider？
 
-Provider 用来创建**按功能模块隔离**的 store：它的子组件树拥有自己的 store，与全局 `createStore` 以及其他工厂的状态互不干扰。每个工厂应当只挂载一次，作为该 store 的全局唯一实例（`actions` 只记录最后挂载的那个 store）。因此推荐**按功能**创建工厂，而不是按每个渲染出来的组件创建。
+Provider 用来创建**相互隔离的 store 实例**：每个挂载的 Provider 都拥有自己的 store，与全局 `createStore` 以及其他 Provider 实例互不干扰。定义在 `initialState` 里的动作总是作用于持有它的那个实例，因此同一个组件被渲染多次（Tabs、列表行、分屏）时状态依然独立。
 
-> 如果同一个组件确实需要"每挂载一次就一个独立 store"，请为每个实例单独调用一次 `createProvider()`，而不是让同一个工厂被挂载多次。
+> 在**动作之外**执行的代码（例如稍后才调用 `actions` 的 `setTimeout` 回调）没有归属，会退回到最后激活的 store。请在动作内部或持有该 store 的组件中调用 actions。
 
 ## 创建 Provider
 
 你可以使用 `createProvider` 创建 Provider。
 
-它返回一个 Provider 组件、一个获取 store 实例的 hook 和获取当前 store 的操作方法。
+它返回一个 Provider 组件、一个获取 store 实例的 hook，以及一个在纯函数里获取 store 的 `getStore`。
 
 ```tsx
-const [Provider, useFindStore, storeActions] = createProvider(initialState);
+const [Provider, useFindStore, getStore] = createProvider(initialState);
 ```
 
 举个例子：
 
 ```tsx
-const [CounterStoreProvider, useFindCounterStore, storeActions] =
-  createProvider({
-    count: 0,
-    increment() {
-      // 使用 `getState` 获取当前状态
-      const state = storeActions.getState();
-
-      // 使用 `setState` 设置新状态
-      storeActions.setState({
-        ...state,
-        count: state.count + 1,
-      });
-    },
-  });
+const [CounterStoreProvider, useFindCounterStore, getStore] = createProvider({
+  count: 0,
+  increment() {
+    // getStore() 返回当前实例的 store
+    const store = getStore();
+    store.setState((state) => {
+      state.count++;
+    });
+  },
+});
 ```
 
 **注意：**
 
-- `storeActions` **只能**在初始状态的方法中访问，不应该导出给外部使用
-- 你可以使用 `useFindStore` 从 Provider 获取 store 实例
+- `getStore` 用于在初始状态定义的方法中访问 store，组件内请使用 `useFindStore`
+- 异步方法请在第一个 `await` 之前先 `const store = getStore()`，之后再使用
 - 这与 Vue 的 `provide` / `inject` 模式非常相似
 
 ## 初始化 Provider
