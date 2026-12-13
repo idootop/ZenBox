@@ -225,6 +225,9 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      tinybench:
+        specifier: ^6.2.5
+        version: 6.2.5
       tsdown:
         specifier: ^0.23.10
         version: 0.23.10(typescript@7.0.2)
