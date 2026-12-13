@@ -10,7 +10,16 @@ import { useCleanup } from '../hooks/useCleanup.js';
 import { mergeState } from '../utils.js';
 
 /**
- * Create isolated, component-scoped stores with React Context integration.
+ * Create a component-scoped store with React Context integration.
+ *
+ * Mount the returned provider **once**: its store is the single, static
+ * instance of this factory. `actions` exists so the plain functions defined in
+ * `initialState` can read and write that store; inside components use the store
+ * returned by `useFindStore()` instead.
+ *
+ * Rendering several providers of the same factory is not supported: each
+ * subtree keeps reading its own store while `actions` only reaches the store
+ * mounted last. Call `createProvider()` once per instance if you need several.
  *
  * @link https://zenbox.del.wang/en/docs/core/createProvider
  *
@@ -47,8 +56,9 @@ import { mergeState } from '../utils.js';
  * ```
  */
 export function createProvider<T extends State>(initialState: T) {
-  // Tracks the store of the most recently mounted provider. Actions target that
-  // store; render two providers of the same factory to get two instances.
+  // The factory is meant to have a single mounted provider, so `actions`
+  // always resolves to it. Rendering a second provider of the same factory
+  // would point this at the newer store (unsupported, see above).
   let currentStore: ZenBox<T> | null = null;
 
   const getStore = () => currentStore!;

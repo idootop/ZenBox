@@ -6,7 +6,9 @@ icon: Network
 
 ## Why Use Providers?
 
-Providers create **isolated store instances** perfect for components that need their own state without affecting other instances. Think modals, tabs, or any component that appears multiple times.
+Providers create **feature-scoped stores**: the provider's subtree gets its own store, separate from the global `createStore` state and from any other provider factory. Each factory is meant to be mounted once as the single, static instance of that store (its `actions` only track the last mounted store), so create one factory per feature rather than one per rendered component.
+
+> If the same component really needs one store per mounted instance, create one `createProvider()` per instance instead of reusing a single factory across several mounts.
 
 ## Creating a Provider
 

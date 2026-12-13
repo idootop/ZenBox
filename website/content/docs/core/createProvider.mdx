@@ -5,12 +5,25 @@ description: Create isolated, component-scoped stores with React Context integra
 
 ## When to Use Providers
 
-Perfect for state that should be **isolated per component instance**:
+Perfect for state that should be **isolated per feature** (one global instance
+per factory):
 
 - Modal or dialog state
 - Form state that shouldn't persist
 - Tab or accordion panel state
 - Feature-specific state that shouldn't be global
+
+> **One provider instance per factory**
+>
+> The `Provider` returned by `createProvider` is meant to be mounted **once**,
+> its store being the single, static instance of that factory. Isolation inside
+> the tree comes from React Context, but `actions` only tracks the store that
+> was mounted **last**. Mounting several providers of the same factory is
+> therefore **not supported**: each subtree keeps reading its own store while
+> `actions` reaches only one of them, leaving the state inconsistent.
+>
+> Call `createProvider()` once per instance if you need several independent
+> instances.
 
 ## API Reference
 
@@ -30,7 +43,10 @@ A tuple containing:
 
 - `Provider`: React component that provides isolated store instance to children
 - `useFindStore`: Hook to access the store instance within provider tree
-- `storeActions`: Utility object with `getStore`, `getState`, `setState` methods
+- `storeActions`: Utility object with `getStore`, `getState`, `setState`
+  methods. It exists so the plain functions defined in `initialState` can read
+  and write the store (see "Provider with Actions" below); inside components,
+  use the store returned by `useFindStore()` instead.
 
 ## Examples
 
@@ -77,6 +93,10 @@ function App() {
 ```
 
 ### Provider with Actions
+
+Action methods live in `initialState` and run outside of React, so they cannot
+use hooks. That is what `actions` is for: it lets those plain functions reach the
+provider's store. In components, prefer the store from `useFindStore()`.
 
 ```tsx
 const [GameProvider, useFindGameStore, gameActions] = createProvider({
@@ -183,13 +203,16 @@ function App() {
 
 ## Provider vs Global Store
 
-| Feature                | createProvider         | createStore          |
-| ---------------------- | ---------------------- | -------------------- |
-| **Scope**              | Component tree         | Global application   |
-| **Isolation**          | ✅ Perfect isolation   | ❌ Shared across app |
-| **Context**            | ✅ React Context       | ❌ Direct access     |
-| **Multiple instances** | ✅ Independent         | ❌ Single instance   |
-| **Best for**           | Modals, forms, widgets | App state, user data |
+| Feature                | createProvider              | createStore          |
+| ---------------------- | --------------------------- | -------------------- |
+| **Scope**              | Component tree              | Global application   |
+| **Isolation**          | ✅ Subtrees stay separate   | ❌ Shared across app |
+| **Context**            | ✅ React Context            | ❌ Direct access     |
+| **Multiple instances** | ⚠️ One per factory          | ❌ Single instance   |
+| **Best for**           | Modals, forms, widgets      | App state, user data |
+
+For several independent instances, call `createProvider()` once per instance
+(each gets its own factory and `actions`) instead of reusing one factory.
 
 ## Best Practices
 

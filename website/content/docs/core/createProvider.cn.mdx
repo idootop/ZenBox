@@ -5,11 +5,17 @@ description: 创建组件隔离的 store，适用于局部状态管理
 
 ## 何时使用 Provider
 
-适用于需要**按组件实例隔离**的状态：
+适用于需要**按功能模块隔离**的状态（一个工厂对应一个全局实例）：
 
 - 模态框或对话框状态
 - 不应持久化的表单状态
 - 不应全局化的功能特定状态
+
+> **一个工厂只对应一个全局实例**
+>
+> `createProvider` 返回的 `Provider` 应当在整个应用中**只挂载一次**，它的 store 就是该工厂的全局唯一实例。组件内部的隔离（`useFindStore`）是通过 React Context 实现的，但 `actions` 只记录**最后挂载**的那个 store。因此同时挂载同一工厂的多个 `Provider` 属于**不支持**的用法：各子树仍然读各自的 store，而 `actions` 只会命中其中一个，状态会变得不一致。
+>
+> 如果需要多个相互独立的实例，请为每个实例分别调用 `createProvider()`。
 
 ## API 参考
 
@@ -29,7 +35,7 @@ const [Provider, useFindStore, storeActions] = createProvider(initialState);
 
 - `Provider`: 为子组件提供隔离 store 实例的 React 组件
 - `useFindStore`: 在 provider 树中访问 store 实例的 hook
-- `storeActions`: 包含 `getStore`、`getState`、`setState` 方法的工具对象
+- `storeActions`: 包含 `getStore`、`getState`、`setState` 方法的工具对象。主要用于在 `initialState` 中定义的纯函数里读写状态（请参考下方“带 actions 的 Provider”示例），组件内请直接使用 `useFindStore()` 拿到的 store。
 
 ## 示例
 
@@ -76,6 +82,8 @@ function App() {
 ```
 
 ### 带操作的 Provider
+
+操作函数定义在 `initialState` 中，运行在 React 之外，因此不能使用 hook。`actions` 就是让这些纯函数能够读写 provider 的 store。组件内部请优先使用 `useFindStore()` 返回的 store。
 
 ```tsx
 const [GameProvider, useFindGameStore, gameActions] = createProvider({
@@ -185,10 +193,12 @@ function App() {
 | 特性       | createProvider     | createStore        |
 | ---------- | ------------------ | ------------------ |
 | **作用域** | 组件树             | 全局应用           |
-| **隔离性** | ✅ 完全隔离        | ❌ 应用间共享      |
+| **隔离性** | ✅ 子树间不串扰    | ❌ 应用间共享      |
 | **上下文** | ✅ React Context   | ❌ 直接访问        |
-| **多实例** | ✅ 独立            | ❌ 单一实例        |
+| **多实例** | ⚠️ 同一工厂仅一个  | ❌ 单一实例        |
 | **适用于** | 模态框、表单、组件 | 应用状态、用户数据 |
+
+需要多个相互独立的实例时，请为每个实例分别调用 `createProvider()`（各自拥有独立的工厂和 `actions`），不要复用同一个工厂。
 
 ## 最佳实践
 

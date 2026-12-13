@@ -6,9 +6,9 @@ icon: Network
 
 ## 为什么使用 Provider？
 
-Provider 可以用来创建组件隔离的 store 实例，非常适合独立状态的组件。
+Provider 用来创建**按功能模块隔离**的 store：它的子组件树拥有自己的 store，与全局 `createStore` 以及其他工厂的状态互不干扰。每个工厂应当只挂载一次，作为该 store 的全局唯一实例（`actions` 只记录最后挂载的那个 store）。因此推荐**按功能**创建工厂，而不是按每个渲染出来的组件创建。
 
-比如弹窗、Tabs 或任何多次出现的组件。
+> 如果同一个组件确实需要"每挂载一次就一个独立 store"，请为每个实例单独调用一次 `createProvider()`，而不是让同一个工厂被挂载多次。
 
 ## 创建 Provider
 
