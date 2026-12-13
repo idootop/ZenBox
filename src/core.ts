@@ -3,7 +3,18 @@ import { enableMapSet, produce } from 'immer';
 
 import { identity, mergeState } from './utils.js';
 
-enableMapSet(); // for immer, once for the whole module
+/**
+ * Immer's Map/Set plugin is enabled lazily, on the first store, instead of at
+ * module scope. A module scope call is a side effect that bundlers may drop
+ * (the package declares `sideEffects: false`), and without it a draft that
+ * touches a Map or a Set throws.
+ */
+let pluginsEnabled = false;
+function ensurePlugins() {
+  if (pluginsEnabled) return;
+  pluginsEnabled = true;
+  enableMapSet();
+}
 
 export type State = Record<any, {} | null | undefined>;
 
@@ -22,7 +33,9 @@ interface WriteListener<S extends State, V = S> {
 }
 
 export class ZenBox<S extends State> {
-  constructor(private _state: S) {}
+  constructor(private _state: S) {
+    ensurePlugins();
+  }
 
   private static _readListeners: Set<ReadListener> = new Set();
   private _writeListeners: Set<WriteListener<S, any>> = new Set();

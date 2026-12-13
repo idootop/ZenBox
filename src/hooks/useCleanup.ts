@@ -1,5 +1,16 @@
-/** biome-ignore-all lint/correctness/useHookAtTopLevel: just do it */
 import { useEffect, useRef } from 'react';
+
+import { isDev } from '../utils.js';
+
+/**
+ * Whether the StrictMode-aware path is needed.
+ *
+ * Evaluated lazily: some ESM runtimes have no `process` global, and reading
+ * `process.env` at module scope would break importing the library there.
+ * Bundlers fold `process.env.NODE_ENV` into a literal, so a production build
+ * can still drop the development handling.
+ */
+const strictModeAware = () => isDev();
 
 /**
  * Setup a cleanup function that will be called the component unmounts.
@@ -7,16 +18,15 @@ import { useEffect, useRef } from 'react';
  * Also works in **React Strict Mode** to ensure the cleanup function is called only once.
  */
 export function useCleanup(cleanup: () => void) {
-  // @ts-ignore
-  if (process.env.NODE_ENV === 'production') {
-    return useEffect(() => cleanup, []); // react strict mode only enable in development
-  }
   const refs = useRef({ render: 0, mount: 0, strictMode: false });
-  if (refs.current.mount < 1) {
+  // Both hooks always run: the branch is inside the effect callbacks, not
+  // around the hooks themselves, so the hook order never changes.
+  if (strictModeAware() && refs.current.mount < 1) {
     refs.current.render++;
     if (refs.current.render > 1) refs.current.strictMode = true;
   }
   useEffect(() => {
+    if (!strictModeAware()) return cleanup; // react strict mode only in development
     refs.current.mount++;
     return () => {
       if (refs.current.strictMode && refs.current.mount !== 2) {
