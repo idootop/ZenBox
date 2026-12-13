@@ -70,7 +70,12 @@ npm install zenbox
 | **State Access**   | ✅ Unified `store.value`          | ⚠️ Explicit `get()` / `set()` |
 | **Scoping**        | ✅ Built-in Provider              | ❌ Global by default          |
 | **Draft updates**  | ✅ Built-in                       | ⚠️ Middleware required        |
-| **Bundle Size**    | **< 3KB** gzipped (without deps)  | **< 1KB** gzipped             |
+| **Bundle Size**    | **~3.2KB** gzipped (ZenBox code)  | **< 1KB** gzipped             |
+
+> Bundle size measures the ZenBox code only, excluding runtime dependencies
+> (`react`, `mutative`, `@del-wang/equals`). A minimal app using `createStore`
+> plus `useStore` lands at about 3.2KB gzipped; importing the whole API is about
+> 5.4KB.
 
 ## License
 

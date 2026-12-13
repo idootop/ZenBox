@@ -44,7 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 📦 Dependencies
 
-- **Removed** `immer`, **added** `mutative`. Mutative is larger on disk (about 18.6 kB gzipped versus 7.1 kB for the Immer production build) but avoids the development/production dual entry that Immer needs, and no `enableMapSet()` opt-in.
+- **Removed** `immer`, **added** `mutative`. Mutative is larger on disk (about 18.2 kB gzipped versus about 7.1 kB for the Immer production build) but avoids the development/production dual entry that Immer needs, and no `enableMapSet()` opt-in.
 
 ### ✨ Added
 
